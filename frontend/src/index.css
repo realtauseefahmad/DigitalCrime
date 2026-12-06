@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #080B16;
+    color: #F8FAFC;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #080B16;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1E2942;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2A3759;
+  }
+}
+
+@layer components {
+  .dca-card {
+    @apply bg-[#151D32] border border-[#1E2942] rounded-xl shadow-sm transition-colors duration-150;
+  }
+  .dca-card-hover {
+    @apply dca-card hover:border-[#8B5CF6]/50 hover:shadow-glow;
+  }
+  .dca-input {
+    @apply w-full bg-[#101629] border border-[#1E2942] rounded-lg px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#8B5CF6] focus:ring-1 focus:ring-[#8B5CF6] transition-colors;
+  }
+  .dca-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed shadow-glow;
+  }
+  .dca-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-[#101629] hover:bg-[#1E2942] text-[#F8FAFC] border border-[#1E2942] transition-all duration-150 disabled:opacity-50;
+  }
+  .dca-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#EF4444] border border-[#EF4444]/30 transition-all duration-150;
+  }
+}

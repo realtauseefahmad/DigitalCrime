@@ -1,0 +1,163 @@
+import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { FileText, Download, Plus } from 'lucide-react';
+import { api } from '@/services/api';
+import type { CaseItem, ReportItem } from '@/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+
+export const ReportsPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const [caseId, setCaseId] = useState(searchParams.get('case_id') || '');
+  const [format, setFormat] = useState<'PDF' | 'CSV' | 'JSON'>('PDF');
+  const [title, setTitle] = useState('');
+  const queryClient = useQueryClient();
+
+  const { data: casesData } = useQuery({
+    queryKey: ['cases-dropdown'],
+    queryFn: async () => (await api.get('/cases', { params: { per_page: 100 } })).data,
+  });
+
+  const { data: reportsData, isLoading } = useQuery({
+    queryKey: ['reports', caseId],
+    queryFn: async () =>
+      (await api.get('/reports', { params: { case_id: caseId || undefined } })).data,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: async () =>
+      api.post('/reports/generate', {
+        case_id: Number(caseId),
+        format,
+        title: title.trim() || undefined,
+      }),
+    onSuccess: () => {
+      setTitle('');
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+    },
+  });
+
+  const handleDownload = async (r: ReportItem) => {
+    const res = await api.get(`/reports/${r.id}/download`, { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${r.report_uid}.${r.report_format.toLowerCase()}`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const cases: CaseItem[] = casesData?.items || [];
+  const reports: ReportItem[] = reportsData?.items || [];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Forensic Report Generation"
+        subtitle="Generate court-ready PDF, CSV, and JSON investigation reports from live case evidence and analysis."
+      />
+
+      <div className="dca-card p-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+        <div>
+          <label className="block text-xs font-medium text-[#94A3B8] mb-1.5">Case *</label>
+          <select value={caseId} onChange={(e) => setCaseId(e.target.value)} className="dca-input">
+            <option value="">Select case...</option>
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.case_number} — {c.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-[#94A3B8] mb-1.5">Format</label>
+          <select
+            value={format}
+            onChange={(e) => setFormat(e.target.value as 'PDF' | 'CSV' | 'JSON')}
+            className="dca-input"
+          >
+            <option value="PDF">PDF Document</option>
+            <option value="CSV">CSV Spreadsheet</option>
+            <option value="JSON">JSON Structured Data</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-[#94A3B8] mb-1.5">
+            Custom Title (Optional)
+          </label>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Forensic Investigation Report"
+            className="dca-input"
+          />
+        </div>
+        <button
+          type="button"
+          disabled={!caseId || generateMutation.isPending}
+          onClick={() => generateMutation.mutate()}
+          className="dca-btn-primary"
+        >
+          <Plus className="w-4 h-4" />
+          {generateMutation.isPending ? 'Generating...' : 'Generate Report'}
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="dca-card p-8 text-center text-sm text-[#94A3B8]">Loading reports...</div>
+      ) : reports.length === 0 ? (
+        <EmptyState
+          icon={FileText}
+          title="No Reports Generated Yet"
+          description="Select an investigation case above and generate a PDF, CSV, or JSON forensic report."
+        />
+      ) : (
+        <div className="dca-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#1E2942] bg-[#101629] text-xs uppercase tracking-wider text-[#94A3B8]">
+                  <th className="py-3 px-4">Report UID</th>
+                  <th className="py-3 px-4">Title</th>
+                  <th className="py-3 px-4">Case</th>
+                  <th className="py-3 px-4">Format</th>
+                  <th className="py-3 px-4">Generated By</th>
+                  <th className="py-3 px-4">Created</th>
+                  <th className="py-3 px-4 text-right">Download</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E2942]">
+                {reports.map((r) => (
+                  <tr key={r.id} className="hover:bg-[#101629]/70">
+                    <td className="py-3 px-4 font-mono text-xs text-[#06B6D4]">{r.report_uid}</td>
+                    <td className="py-3 px-4 font-medium text-[#F8FAFC]">{r.title}</td>
+                    <td className="py-3 px-4 font-mono text-xs text-[#94A3B8]">{r.case_number}</td>
+                    <td className="py-3 px-4">
+                      <Badge variant="purple">{r.report_format}</Badge>
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[#94A3B8]">{r.generated_by}</td>
+                    <td className="py-3 px-4 text-xs text-[#64748B]">
+                      {new Date(r.created_at).toLocaleString()}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(r)}
+                        className="dca-btn-secondary py-1.5 px-3 text-xs"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Export
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
